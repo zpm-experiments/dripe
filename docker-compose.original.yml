@@ -1,0 +1,107 @@
+services:
+  db:
+    image: postgres:13
+    container_name: dripe-db
+    restart: always
+    user: root
+    environment:
+      POSTGRES_USER: dripe
+      POSTGRES_PASSWORD: dripe123
+      POSTGRES_DB: dripe
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d
+      - ./tmp/db:/var/lib/postgresql/data
+
+  redis:
+    image: redis:6
+    container_name: dripe-redis
+    restart: always
+    user: root
+    ports:
+      - "6379:6379"
+
+  legacy-php:
+    build: ./api
+    container_name: dripe-php
+    restart: always
+    user: root
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+    command: ["/bin/sh", "-c", "sleep 12 && apache2-foreground"]
+
+  go-worker:
+    build: ./golang/payout_worker
+    container_name: dripe-go-worker
+    restart: always
+    user: root
+    depends_on:
+      - db
+      - redis
+    command: ["/bin/sh", "-c", "sleep 20 && /app/payout_worker"]
+
+  py-recon:
+    build: ./py
+    container_name: dripe-py-recon
+    restart: always
+    user: root
+    depends_on:
+      - db
+    command: ["/bin/sh", "-c", "sleep 25 && python recon_job.py"]
+
+  java-settlement:
+    build: ./java/settlement
+    container_name: dripe-java-settlement
+    restart: always
+    user: root
+    depends_on:
+      - db
+    command: ["/bin/sh", "-c", "sleep 30 && java -cp app.jar:/app/postgresql.jar Main"]
+
+  csharp-reports:
+    build: ./cs/Reports
+    container_name: dripe-cs-reports
+    restart: always
+    user: root
+    depends_on:
+      - db
+    command: ["/bin/sh", "-c", "sleep 35 && dotnet Reports.dll"]
+
+  rust-integrity:
+    build: ./rust/integrity
+    container_name: dripe-rust-integrity
+    user: root
+    depends_on:
+      - db
+    command: ["/bin/sh", "-c", "sleep 10 && /app/target/release/integrity"]
+
+  node-legacy:
+    build: ./js/node
+    container_name: dripe-node-legacy
+    user: root
+    depends_on:
+      - db
+    ports:
+      - "3001:3001"
+
+  cpp-parser:
+    build: ./native/cpp
+    container_name: dripe-cpp-parser
+    user: root
+    command: ["/bin/sh", "-c", "while true; do /app/receipt_parser /data/receipt.txt; sleep 60; done"]
+    volumes:
+      - ./tmp:/data
+
+  c-queue-fixer:
+    build: ./native/c
+    container_name: dripe-c-fixer
+    user: root
+    command: ["/bin/sh", "-c", "while true; do /app/queue_fix /data/queue.txt; sleep 45; done"]
+    volumes:
+      - ./tmp:/data

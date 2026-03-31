@@ -1,0 +1,10 @@
+Dripe old runbook (obsolete)
+
+1) Install local mysql 5.5 (not true anymore)
+2) Run php built in server manually from checkout/
+3) Run cron from host machine every minute
+4) Ignore worker failures unless finance complains
+
+Known issue from 2019:
+- duplicate payouts happen on Tuesdays
+- do not touch billing_final2.php, it breaks exports

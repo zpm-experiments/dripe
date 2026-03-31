@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: dripe
+      POSTGRES_PASSWORD: dripe123
+      POSTGRES_DB: dripe
+    ports:
+      - "5432:5432"
+    volumes:
+      - dripe_db_data:/var/lib/postgresql/data
+
+  api2:
+    build: ./api2
+    depends_on:
+      - db
+    ports:
+      - "8090:80"
+
+  payout_new:
+    build: ./payout_new
+    depends_on:
+      - db
+
+volumes:
+  dripe_db_data:

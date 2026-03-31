@@ -1,0 +1,4 @@
+ITEM_A 10.02
+ITEM_B 20.34
+BROKEN_ROW not-a-number
+ITEM_C 5.10

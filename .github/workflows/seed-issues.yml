@@ -1,0 +1,37 @@
+name: Seed GitHub Issues From Backlog
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Force import even when issues already exist
+        required: false
+        default: false
+        type: boolean
+      limit:
+        description: Optional limit for testing (0 means all)
+        required: false
+        default: "0"
+        type: string
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Seed issues from backlog
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $forceArg = ""
+          if ("${{ inputs.force }}" -eq "true") { $forceArg = "-Force" }
+          $limit = "${{ inputs.limit }}"
+          if ([string]::IsNullOrWhiteSpace($limit)) { $limit = "0" }
+
+          ./scripts/github/seed_issues_from_tasks.ps1 -Repo "${{ github.repository }}" -Limit $limit $forceArg
