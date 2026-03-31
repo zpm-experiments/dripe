@@ -24,14 +24,116 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Seed issues from backlog
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $forceArg = ""
-          if ("${{ inputs.force }}" -eq "true") { $forceArg = "-Force" }
-          $limit = "${{ inputs.limit }}"
-          if ([string]::IsNullOrWhiteSpace($limit)) { $limit = "0" }
+      - name: Seed issues from backlog markdown
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
 
-          ./scripts/github/seed_issues_from_tasks.ps1 -Repo "${{ github.repository }}" -Limit $limit $forceArg
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const force = "${{ inputs.force }}" === "true";
+            const limitInput = Number("${{ inputs.limit }}" || "0");
+            const limit = Number.isNaN(limitInput) ? 0 : limitInput;
+            const seedLabel = 'seeded-backlog-v1';
+            const taskLabel = 'task-seeded';
+            const filePath = 'tasks/generated/qa_upgrade_tasks_1000.md';
+
+            async function ensureLabel(name, color, description) {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name });
+              } catch (e) {
+                if (e.status === 404) {
+                  await github.rest.issues.createLabel({ owner, repo, name, color, description });
+                } else {
+                  throw e;
+                }
+              }
+            }
+
+            await ensureLabel(seedLabel, 'D93F0B', 'Created by backlog seed workflow');
+            await ensureLabel(taskLabel, '1D76DB', 'Issue imported from local task backlog');
+
+            const seededMarker = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'all',
+              labels: seedLabel,
+              per_page: 100
+            });
+
+            if (seededMarker.length > 0 && !force) {
+              core.info('Seed marker issues found. Skipping creation.');
+              return;
+            }
+
+            const existingIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'all',
+              per_page: 100
+            });
+
+            if (existingIssues.length > 0 && !force) {
+              core.info(`Repository already has ${existingIssues.length} issues. Skipping to avoid duplicates.`);
+              return;
+            }
+
+            if (!fs.existsSync(filePath)) {
+              throw new Error(`Tasks file not found: ${filePath}`);
+            }
+
+            const raw = fs.readFileSync(filePath, 'utf8');
+            const lines = raw.split(/\r?\n/);
+            const entries = [];
+
+            for (let i = 0; i < lines.length; i++) {
+              const taskHeader = lines[i].match(/^## Task\s+(\d+)/);
+              if (!taskHeader) continue;
+
+              const taskNumber = Number(taskHeader[1]);
+              let title = `Task ${taskNumber}`;
+              const bodyLines = [];
+
+              i++;
+              while (i < lines.length && !/^## Task\s+\d+/.test(lines[i])) {
+                const line = lines[i];
+                const titleMatch = line.match(/^- Title:\s*(.+)$/);
+                if (titleMatch) {
+                  title = titleMatch[1].trim();
+                } else if (line.trim().length > 0) {
+                  bodyLines.push(line);
+                }
+                i++;
+              }
+              i--;
+
+              const body = [
+                'Imported from tasks/generated/qa_upgrade_tasks_1000.md',
+                '',
+                '## Backlog Item',
+                ...bodyLines
+              ].join('\n');
+
+              entries.push({ taskNumber, title, body });
+            }
+
+            const finalEntries = limit > 0 ? entries.slice(0, limit) : entries;
+            core.info(`Preparing to create ${finalEntries.length} issues`);
+
+            let created = 0;
+            for (const entry of finalEntries) {
+              await github.rest.issues.create({
+                owner,
+                repo,
+                title: `[Backlog ${entry.taskNumber}] ${entry.title}`,
+                body: entry.body,
+                labels: [seedLabel, taskLabel]
+              });
+              created += 1;
+              if (created % 25 === 0) {
+                core.info(`Created ${created} issues...`);
+              }
+            }
+
+            core.info(`Done. Created ${created} issues.`);

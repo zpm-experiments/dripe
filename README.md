@@ -99,17 +99,17 @@ git remote add origin https://github.com/zpm-experiments/dripe.git
 git push -u origin main
 ```
 
-Seed all 1000 backlog tasks as GitHub issues (first-time safe):
+Seed all 1000 backlog tasks as GitHub issues using workflow (first-time safe):
 
-```bash
-powershell -ExecutionPolicy Bypass -File .\scripts\github\seed_issues_from_tasks.ps1 -Repo zpm-experiments/dripe
-```
+1. Open GitHub repository Actions tab.
+2. Run workflow `Seed GitHub Issues From Backlog`.
+3. Keep defaults: `force=false`, `limit=0`.
 
 How one-time safety works:
 
-- If repo already has issues, script skips by default.
-- If seeded issues exist with label `seeded-backlog-v1`, script skips.
-- On a fork with no inherited issues, script creates issues.
-- Use `-Force` only if you intentionally want to reseed.
+- If repo already has issues, workflow skips by default.
+- If seeded issues exist with label `seeded-backlog-v1`, workflow skips.
+- On a fork with no inherited issues, workflow creates issues.
+- Use `force=true` only if you intentionally want to reseed.
 
-Optional: use Actions manual workflow `Seed GitHub Issues From Backlog` in `.github/workflows/seed-issues.yml`.
+Workflow file: `.github/workflows/seed-issues.yml`.
