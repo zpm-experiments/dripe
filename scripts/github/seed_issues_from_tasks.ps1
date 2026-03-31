@@ -37,9 +37,17 @@ function Get-RepoFromGitRemote() {
 
 function Ensure-Gh() {
     $cmd = Get-Command gh -ErrorAction SilentlyContinue
-    if (-not $cmd) {
-        throw "GitHub CLI (gh) not found. Install gh and authenticate before running this script."
+    if ($cmd) {
+        return
     }
+
+    $ghExe = "C:\Program Files\GitHub CLI\gh.exe"
+    if (Test-Path $ghExe) {
+        Set-Alias -Name gh -Value $ghExe -Scope Script
+        return
+    }
+
+    throw "GitHub CLI (gh) not found. Install gh and authenticate before running this script."
 }
 
 function Get-TotalIssueCount([string]$RepoName) {
